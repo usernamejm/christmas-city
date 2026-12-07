@@ -1,0 +1,941 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>나의 작은 크리스마스 도시 산책</title>
+<style>
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101d35;font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+  canvas{display:block;width:100%;height:100%}
+  #hud{position:fixed;inset:0;pointer-events:none;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.65);z-index:2}
+  #title{position:absolute;left:18px;top:16px;font-weight:800;font-size:19px;letter-spacing:-.3px}
+  #help{position:absolute;left:18px;top:48px;font-size:12px;line-height:1.65;background:rgba(15,28,50,.65);padding:9px 13px;border-radius:12px;backdrop-filter:blur(4px);border:1px solid rgba(255,255,255,.15)}
+  #status{position:absolute;right:18px;top:16px;background:rgba(15,28,50,.65);padding:8px 13px;border-radius:12px;font-size:12px;backdrop-filter:blur(4px);border:1px solid rgba(255,255,255,.15)}
+  #minihelp{position:absolute;right:18px;top:56px;background:rgba(15,28,50,.65);padding:7px 11px;border-radius:10px;font-size:11px;border:1px solid rgba(255,255,255,.12)}
+  #tip{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);background:rgba(15,28,50,.75);padding:8px 15px;border-radius:20px;font-size:12px;white-space:nowrap;border:1px solid rgba(255,255,255,.15)}
+  
+  /* Start Screen */
+  #start{position:fixed;inset:0;background:radial-gradient(circle at center, rgba(24,45,82,.85), rgba(10,18,36,.95));display:flex;align-items:center;justify-content:center;color:white;z-index:20}
+  #panel{max-width:390px;margin:20px;text-align:center;background:rgba(20,38,70,.92);padding:28px;border-radius:24px;box-shadow:0 18px 60px rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.18)}
+  #panel h1{margin:0 0 10px;font-size:26px}
+  #panel p{line-height:1.65;color:#dceaff;font-size:14px}
+  button{border:0;border-radius:999px;padding:12px 24px;background:linear-gradient(135deg,#ffd56b,#f5a623);color:#3a2208;font-size:15px;font-weight:800;cursor:pointer;box-shadow:0 4px 15px rgba(245,166,35,.35);transition:transform .1s}
+  button:active{transform:scale(.95)}
+  
+  #cross{position:fixed;left:50%;top:50%;width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,.5);pointer-events:none;z-index:1}
+  
+  /* Interactive Action Prompt (Clickable for Mobile & PC) */
+  #action{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:linear-gradient(135deg,#d63c3c,#a82424);color:white;padding:11px 20px;border-radius:999px;font-size:14px;font-weight:700;display:none;pointer-events:auto;cursor:pointer;z-index:8;box-shadow:0 6px 20px rgba(0,0,0,.45);border:2px solid #ffd56b;animation:pulse 1.5s infinite}
+  @keyframes pulse{0%,100%{transform:translateX(-50%) scale(1)}50%{transform:translateX(-50%) scale(1.05)}}
+  
+  /* Modals: Dialog, Wardrobe, Wish */
+  .modal{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);width:min(420px,calc(100% - 32px));background:rgba(18,34,62,.95);color:white;padding:20px;border-radius:20px;box-shadow:0 15px 45px rgba(0,0,0,.65);display:none;z-index:15;border:1px solid rgba(255,255,255,.2);backdrop-filter:blur(8px)}
+  .modal strong{display:block;margin-bottom:8px;font-size:17px;color:#ffd56b}
+  .modal p{margin:0 0 14px;line-height:1.6;font-size:14px;color:#eef5ff}
+  .modal button{padding:9px 16px;font-size:13px;margin:4px 4px 0 0}
+  #wardrobe .choices{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+  #wardrobe button{background:#2c446e;color:#e8f2fa;box-shadow:none}
+  #wardrobe button.selected{background:#ffd56b;color:#3a2208}
+  
+  /* Wish Modal specific */
+  #wishInput{width:100%;box-sizing:border-box;padding:11px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:white;font-size:14px;margin-bottom:12px;outline:none}
+  #wishInput::placeholder{color:rgba(255,255,255,.55)}
+  #wishList{max-height:110px;overflow-y:auto;margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.15);font-size:12px;color:#cfe2ff}
+  .wish-item{background:rgba(255,255,255,.08);padding:6px 10px;border-radius:8px;margin-bottom:5px;display:flex;align-items:center;gap:6px}
+
+  /* Mobile Controls */
+  #mobileControls{position:fixed;inset:0;pointer-events:none;z-index:6}
+  #joyZone{position:absolute;left:22px;bottom:26px;width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.25);pointer-events:auto;touch-action:none}
+  #joyStick{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;background:rgba(255,255,255,.65);box-shadow:0 4px 12px rgba(0,0,0,.35);pointer-events:none}
+  #mobBtns{position:absolute;right:20px;bottom:26px;display:flex;flex-direction:column;gap:10px;align-items:flex-end;pointer-events:auto}
+  .mob-row{display:flex;gap:10px}
+  .mbtn{width:54px;height:54px;border-radius:50%;background:rgba(20,38,70,.72);border:2px solid rgba(255,255,255,.3);color:white;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.35);padding:0;touch-action:none}
+  .mbtn.active{background:#ffd56b;color:#3a2208;border-color:#fff}
+  #btnCloth{position:fixed;right:18px;top:94px;width:auto;height:auto;padding:7px 12px;border-radius:12px;font-size:12px;pointer-events:auto;z-index:7}
+
+  @media (max-width: 768px) {
+    #help, #minihelp, #tip { display: none; }
+    #title { font-size: 16px; left: 14px; top: 14px; }
+    #status { font-size: 11px; right: 14px; top: 14px; padding: 6px 10px; }
+    #btnCloth { right: 14px; top: 48px; }
+    #action { bottom: 165px; }
+  }
+</style>
+</head>
+<body>
+<div id="hud">
+  <div id="title">🎄 나의 작은 크리스마스 도시</div>
+  <div id="help">이동: <b>W A S D</b> / 방향키<br>점프: <b>Space</b> · 달리기: <b>Shift</b><br>화면 드래그: 시점 회전</div>
+  <div id="status">❄️ 눈 내리는 겨울밤 · 산책 중</div>
+  <div id="minihelp">E 상호작용 · C 옷/모자 꾸미기</div>
+  <div id="tip">광장의 커다란 크리스마스 트리에 다가가 소원을 적어보세요!</div>
+</div>
+
+<button id="action">E 키 / 터치하여 상호작용</button>
+<div id="cross"></div>
+
+<!-- Mobile Touch Controls -->
+<div id="mobileControls">
+  <div id="joyZone"><div id="joyStick"></div></div>
+  <button id="btnCloth" class="mbtn">👕 꾸미기</button>
+  <div id="mobBtns">
+    <div class="mob-row">
+      <button id="btnRun" class="mbtn">달리기</button>
+      <button id="btnJump" class="mbtn">점프</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modals -->
+<div id="dialog" class="modal"><strong id="speaker">안녕하세요!</strong><p id="words"></p><button id="closeDialog">닫기</button></div>
+
+<div id="wardrobe" class="modal">
+  <strong>🧣 겨울 옷장 꾸미기</strong>
+  <div style="font-size:12px;margin-bottom:5px;color:#b8d4ff">코트 색상</div>
+  <div class="choices" id="shirts"></div>
+  <div style="font-size:12px;margin:8px 0 5px;color:#b8d4ff">머리 / 모자</div>
+  <div class="choices" id="hairs"></div>
+  <button id="closeWardrobe" style="margin-top:10px">완료</button>
+</div>
+
+<div id="wishModal" class="modal">
+  <strong>🎄 크리스마스 트리 소원 빌기</strong>
+  <p style="margin-bottom:8px;font-size:13px">트리에 반짝이는 소원 장식을 걸어보세요!</p>
+  <input type="text" id="wishInput" maxlength="40" placeholder="예: 올해 가족 모두 건강하고 행복하게 해주세요!" />
+  <div>
+    <button id="submitWish">✨ 소원 걸기</button>
+    <button id="closeWish" style="background:#3a527a;color:white;box-shadow:none">닫기</button>
+  </div>
+  <div id="wishList"></div>
+</div>
+
+<div id="start">
+  <div id="panel">
+    <h1>🎄 크리스마스 도시 산책</h1>
+    <p>하얀 눈이 내리는 따뜻한 겨울밤의 도시를 걸어보세요.<br>광장 트리에 소원을 빌고 이웃들과 인사를 나누어 보세요!</p>
+    <button id="go">산책 시작하기</button>
+    <p style="font-size:11px;opacity:.75;margin-top:12px;margin-bottom:0">PC(키보드/마우스)와 모바일(터치) 모두 지원합니다.</p>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(() => {
+  // 1. Scene & Christmas Night Atmosphere
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x13223f);
+  scene.fog = new THREE.FogExp2(0x13223f, 0.014);
+
+  const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 200);
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+  document.body.appendChild(renderer.domElement);
+
+  // Soft winter night hemisphere + moonlight
+  scene.add(new THREE.HemisphereLight(0x8ab4f8, 0x2c3b59, 1.35));
+  const moon = new THREE.DirectionalLight(0xdce8ff, 1.4);
+  moon.position.set(-25, 45, 25);
+  moon.castShadow = true;
+  moon.shadow.mapSize.set(2048, 2048);
+  moon.shadow.camera.left = -60;
+  moon.shadow.camera.right = 60;
+  moon.shadow.camera.top = 60;
+  moon.shadow.camera.bottom = -60;
+  scene.add(moon);
+
+  const mat = (c, r = 0.85, em = 0x000000, emI = 0) =>
+    new THREE.MeshStandardMaterial({ color: c, roughness: r, emissive: em, emissiveIntensity: emI });
+
+  const snowGroundMat = mat(0xeef5fc, 0.9);
+  const roadMat = mat(0x2d3542, 0.85);
+  const sidewalkMat = mat(0xd8e4f0, 0.85);
+  const whiteMat = mat(0xffffff, 0.6);
+
+  function box(w, h, d, m, x, y, z, shadow = true) {
+    const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+    o.position.set(x, y, z);
+    o.castShadow = shadow;
+    o.receiveShadow = true;
+    scene.add(o);
+    return o;
+  }
+
+  // Snowy ground
+  box(180, 0.5, 180, snowGroundMat, 0, -0.35, 0, false);
+
+  // Road grid & snowy sidewalks
+  for (let k = -2; k <= 2; k++) {
+    box(12, 0.08, 180, roadMat, k * 30, 0.0, 0, false);
+    box(180, 0.08, 12, roadMat, 0, 0.0, k * 30, false);
+    box(1.1, 0.14, 180, sidewalkMat, k * 30 - 6.6, 0.08, 0, false);
+    box(1.1, 0.14, 180, sidewalkMat, k * 30 + 6.6, 0.08, 0, false);
+    box(180, 0.14, 1.1, sidewalkMat, 0, 0.08, k * 30 - 6.6, false);
+    box(180, 0.14, 1.1, sidewalkMat, 0, 0.08, k * 30 + 6.6, false);
+    for (let t = -80; t < 90; t += 8) {
+      box(0.18, 0.025, 3, whiteMat, k * 30, 0.055, t, false);
+      box(3, 0.025, 0.18, whiteMat, t, 0.055, k * 30, false);
+    }
+  }
+
+  // Buildings with snowy roofs & warm glowing windows
+  const buildingColors = [0xc99e87, 0x9aaec2, 0xc7b98e, 0x8eaeb0, 0xb09bc4, 0xc4c7c0, 0x9eb092];
+  const warmWin = mat(0xffdf8e, 0.3, 0xffb84d, 0.85);
+  const darkWin = mat(0x3a4d6b, 0.4);
+  const lightBulbMats = [
+    mat(0xff4d4d, 0.2, 0xff2a2a, 1.5),
+    mat(0x4dff79, 0.2, 0x2aff5e, 1.5),
+    mat(0xffd24d, 0.2, 0xffc119, 1.5)
+  ];
+
+  for (let gx = -2; gx <= 2; gx++) {
+    for (let gz = -2; gz <= 2; gz++) {
+      if (gx === 0 && gz === 0) continue;
+      const cx = gx * 30, cz = gz * 30;
+      for (let n = 0; n < 3; n++) {
+        const x = cx + (n - 1) * 7.2 + (Math.random() - 0.5) * 1.1;
+        const z = cz + (Math.random() - 0.5) * 7.5;
+        const w = 5 + Math.random() * 2.4;
+        const d = 5 + Math.random() * 2.8;
+        const h = 8 + Math.random() * 16;
+        box(w, h, d, mat(buildingColors[Math.floor(Math.random() * buildingColors.length)]), x, h / 2 + 0.1, z);
+        // Snowy roof cap
+        box(w + 0.35, 0.4, d + 0.35, snowGroundMat, x, h + 0.25, z);
+
+        // Windows (warm lit & unlit)
+        for (let yy = 2.3; yy < h - 1.2; yy += 3.1) {
+          for (let xx = -w / 2 + 1; xx < w / 2 - 0.4; xx += 1.8) {
+            const isLit = Math.random() > 0.32;
+            box(0.95, 1.3, 0.08, isLit ? warmWin : darkWin, x + xx, yy, z + d / 2 + 0.045, false);
+          }
+        }
+        // Awning with Christmas fairy lights
+        if (h < 17) {
+          box(w + 0.5, 0.28, d * 0.35, mat([0xb83b3b, 0x2e6f40, 0xc49a35][n]), x, 2.8, z + d / 2 + 0.55);
+          for (let lx = -w / 2; lx <= w / 2; lx += 0.9) {
+            const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 6), lightBulbMats[Math.abs(Math.round(lx)) % 3]);
+            bulb.position.set(x + lx, 2.62, z + d / 2 + 0.95);
+            scene.add(bulb);
+          }
+        }
+      }
+    }
+  }
+
+  // Warm Streetlamps along the plaza
+  function makeLamp(x, z) {
+    const g = new THREE.Group();
+    g.position.set(x, 0.1, z);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 3.8, 8), mat(0x222a38));
+    pole.position.y = 1.9;
+    g.add(pole);
+    const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 10), mat(0xffe8a3, 0.2, 0xffcf66, 1.8));
+    lantern.position.y = 3.9;
+    g.add(lantern);
+    // Wreath decoration on pole
+    const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.07, 8, 14), mat(0x246b35));
+    wreath.position.set(0, 2.5, 0.1);
+    g.add(wreath);
+    scene.add(g);
+  }
+  makeLamp(-7, -6); makeLamp(7, -6); makeLamp(-7, -20); makeLamp(7, -20);
+
+  // 2. Central Park Plaza & Grand Christmas Tree!
+  box(19, 0.16, 19, mat(0xdce8f5), 0, 0.08, -13, false);
+
+  const treeGroup = new THREE.Group();
+  treeGroup.position.set(0, 0.16, -13);
+  scene.add(treeGroup);
+
+  // Tree trunk & base
+  const treeTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.6, 1.5, 10), mat(0x5c3c24));
+  treeTrunk.position.y = 0.75;
+  treeTrunk.castShadow = true;
+  treeGroup.add(treeTrunk);
+
+  // 4 layered pine tiers
+  const pineMat = mat(0x1e5c32, 0.8);
+  const tierData = [
+    { r: 2.9, h: 2.6, y: 2.3 },
+    { r: 2.3, h: 2.3, y: 3.8 },
+    { r: 1.7, h: 2.0, y: 5.1 },
+    { r: 1.05, h: 1.6, y: 6.2 }
+  ];
+  tierData.forEach(t => {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(t.r, t.h, 14), pineMat);
+    cone.position.y = t.y;
+    cone.castShadow = true;
+    treeGroup.add(cone);
+  });
+
+  // Glowing Star on Top
+  const starMat = mat(0xffe159, 0.2, 0xffcc00, 2.2);
+  const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.48, 0), starMat);
+  star.position.y = 7.3;
+  treeGroup.add(star);
+
+  // Warm PointLight from the Christmas Tree
+  const treeLight = new THREE.PointLight(0xffcf70, 24, 22);
+  treeLight.position.set(0, 4.2, -13);
+  scene.add(treeLight);
+
+  // Tree Ornaments (initial + user wishes!)
+  const ornamentHolder = new THREE.Group();
+  treeGroup.add(ornamentHolder);
+
+  function addTreeOrnament(isWish = false) {
+    const tier = tierData[Math.floor(Math.random() * tierData.length)];
+    const angle = Math.random() * Math.PI * 2;
+    const hRatio = Math.random() * 0.75;
+    const radius = tier.r * (1 - hRatio) * 0.92;
+    const y = tier.y - tier.h / 2 + tier.h * hRatio;
+    const colors = isWish ? [0xff5964, 0xffd166, 0x06d6a0, 0x4cc9f0] : [0xe63946, 0xffbe0b, 0xf1faee];
+    const col = colors[Math.floor(Math.random() * colors.length)];
+    const orb = new THREE.Mesh(
+      new THREE.SphereGeometry(isWish ? 0.16 : 0.12, 10, 10),
+      mat(col, 0.2, col, isWish ? 1.8 : 0.9)
+    );
+    orb.position.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
+    ornamentHolder.add(orb);
+  }
+  for (let i = 0; i < 28; i++) addTreeOrnament(false);
+
+  // Gift boxes under the tree
+  const giftColors = [0xd62828, 0x2a9d8f, 0xe9c46a, 0x457b9d];
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + 0.3;
+    const dist = 1.6 + (i % 2) * 0.55;
+    const s = 0.45 + (i % 3) * 0.14;
+    const gift = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), mat(giftColors[i % giftColors.length]));
+    gift.position.set(Math.cos(a) * dist, s / 2, Math.sin(a) * dist);
+    gift.rotation.y = a;
+    gift.castShadow = true;
+    treeGroup.add(gift);
+  }
+
+  // Snowy Park Trees around the plaza
+  function snowTree(x, z, s = 1) {
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * s, 0.26 * s, 1.6 * s, 7), mat(0x5c4230));
+    trunk.position.set(x, 0.8 * s, z);
+    scene.add(trunk);
+    const c1 = new THREE.Mesh(new THREE.ConeGeometry(1.1 * s, 1.8 * s, 9), mat(0x28633b));
+    c1.position.set(x, 2.0 * s, z);
+    scene.add(c1);
+    const snowCap = new THREE.Mesh(new THREE.ConeGeometry(0.72 * s, 1.0 * s, 9), snowGroundMat);
+    snowCap.position.set(x, 2.45 * s, z);
+    scene.add(snowCap);
+  }
+  for (let i = 0; i < 10; i++) {
+    const a = i * (Math.PI * 2 / 10);
+    if (Math.sin(a) > 0.75) continue; // leave front entrance open
+    snowTree(Math.cos(a) * 9.5, -13 + Math.sin(a) * 9.5, 0.85 + Math.random() * 0.3);
+  }
+
+  // 3. Natural & Simple Minimalist Character Design (Capsule-based Cute Proportion)
+  const player = new THREE.Group();
+  scene.add(player);
+
+  const skinMat = mat(0xffd7ba, 0.75);
+  const coatMat = mat(0xd64545, 0.8); // Default festive red coat
+  const pantsMat = mat(0x2b3648, 0.85);
+  const bootMat = mat(0x4a3222, 0.8);
+  const hairMat = mat(0x4a3226, 0.85);
+  const eyeMat = mat(0x22252e, 0.4);
+  const scarfMat = mat(0xf7f3e8, 0.85);
+
+  const body = new THREE.Group();
+  player.add(body);
+
+  // Smooth rounded capsule torso (winter coat)
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.25, 0.34, 8, 16), coatMat);
+  torso.position.y = 0.56;
+  torso.castShadow = true;
+  body.add(torso);
+
+  // Cozy Scarf around neck
+  const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.065, 8, 16), scarfMat);
+  scarf.rotation.x = Math.PI / 2;
+  scarf.position.y = 0.82;
+  body.add(scarf);
+
+  // Simple rounded legs pivoting cleanly from hips
+  function makeLeg(xOffset) {
+    const pivot = new THREE.Group();
+    pivot.position.set(xOffset, 0.36, 0);
+    const legMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.22, 6, 12), pantsMat);
+    legMesh.position.y = -0.15;
+    legMesh.castShadow = true;
+    pivot.add(legMesh);
+
+    const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), bootMat);
+    shoe.scale.set(0.95, 0.65, 1.35);
+    shoe.position.set(0, -0.31, 0.03);
+    pivot.add(shoe);
+    body.add(pivot);
+    return pivot;
+  }
+  const legL = makeLeg(-0.12);
+  const legR = makeLeg(0.12);
+
+  // Simple rounded arms pivoting naturally from shoulders
+  function makeArm(xOffset) {
+    const pivot = new THREE.Group();
+    pivot.position.set(xOffset, 0.74, 0);
+    const armMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.24, 6, 12), coatMat);
+    armMesh.position.y = -0.15;
+    armMesh.castShadow = true;
+    pivot.add(armMesh);
+
+    const mitten = new THREE.Mesh(new THREE.SphereGeometry(0.078, 10, 10), scarfMat);
+    mitten.position.y = -0.31;
+    pivot.add(mitten);
+    body.add(pivot);
+    return pivot;
+  }
+  const armL = makeArm(-0.31);
+  const armR = makeArm(0.31);
+
+  // Clean, cute head
+  const headGroup = new THREE.Group();
+  headGroup.position.y = 1.08;
+  body.add(headGroup);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 20, 16), skinMat);
+  head.castShadow = true;
+  headGroup.add(head);
+
+  // Simple hair cap
+  const hairCap = new THREE.Mesh(
+    new THREE.SphereGeometry(0.27, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.56),
+    hairMat
+  );
+  hairCap.rotation.x = -0.18;
+  headGroup.add(hairCap);
+
+  // Cute Santa Hat (toggleable via wardrobe!)
+  const santaHat = new THREE.Group();
+  const hatBrim = new THREE.Mesh(new THREE.TorusGeometry(0.255, 0.055, 8, 18), whiteMat);
+  hatBrim.rotation.x = Math.PI / 2;
+  hatBrim.position.y = 0.14;
+  santaHat.add(hatBrim);
+
+  const hatCone = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.44, 14), mat(0xd62828));
+  hatCone.position.set(0, 0.34, -0.04);
+  hatCone.rotation.x = -0.25;
+  santaHat.add(hatCone);
+
+  const pom = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 10), whiteMat);
+  pom.position.set(0, 0.53, -0.14);
+  santaHat.add(pom);
+  headGroup.add(santaHat);
+
+  // Minimalist eyes & rosy cheeks
+  const blushMat = mat(0xf28b82, 0.8);
+  [-0.095, 0.095].forEach(ex => {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 10), eyeMat);
+    eye.position.set(ex, 0.01, 0.245);
+    headGroup.add(eye);
+
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), blushMat);
+    cheek.scale.set(1.2, 0.7, 0.4);
+    cheek.position.set(ex * 1.45, -0.045, 0.232);
+    headGroup.add(cheek);
+  });
+
+  player.position.set(0, 0.12, 2);
+
+  // 4. Storefronts (Cafe & Shop)
+  const storefronts = [];
+  function makeStore(x, z, label, color) {
+    const g = new THREE.Group();
+    scene.add(g);
+    const wall = mat(color), glass = mat(0xffdf8e, 0.25, 0xffb84d, 0.7), doorMat = mat(0x6e4730);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(8, 5.5, 6), wall);
+    base.position.y = 2.75;
+    base.castShadow = true;
+    g.add(base);
+
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.4, 6.4), snowGroundMat);
+    roof.position.y = 5.6;
+    g.add(roof);
+
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.8, 0.18), mat(color === 0xdba882 ? 0x8c3b32 : 0x3b6282));
+    sign.position.set(0, 4.7, 3.08);
+    g.add(sign);
+
+    const signText = document.createElement('canvas');
+    signText.width = 512; signText.height = 96;
+    const ctx = signText.getContext('2d');
+    ctx.fillStyle = '#fff8e7';
+    ctx.font = 'bold 50px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, 256, 66);
+    const tex = new THREE.CanvasTexture(signText);
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 0.72), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+    board.position.set(0, 4.7, 3.19);
+    g.add(board);
+
+    const win = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.1, 0.12), glass);
+    win.position.set(-2, 2.35, 3.06);
+    g.add(win);
+
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.25, 2.5, 0.18), doorMat);
+    door.position.set(1.5, 1.3, 3.1);
+    g.add(door);
+
+    const room = new THREE.Group();
+    scene.add(room);
+    room.visible = false;
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(10, 0.2, 10), mat(0x9e7b56));
+    floor.position.y = -0.02;
+    room.add(floor);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(10, 4, 0.2), wall); back.position.set(0, 2, -5); room.add(back);
+    const left = new THREE.Mesh(new THREE.BoxGeometry(0.2, 4, 10), wall); left.position.set(-5, 2, 0); room.add(left);
+    const right = new THREE.Mesh(new THREE.BoxGeometry(0.2, 4, 10), wall); right.position.set(5, 2, 0); room.add(right);
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(4, 0.9, 1), mat(0x6e4730)); counter.position.set(-1, 0.55, -1.8); room.add(counter);
+    const lamp = new THREE.PointLight(0xffd89a, 22, 18); lamp.position.set(0, 3.5, 0); room.add(lamp);
+
+    room.position.set(x + 35, 0, z + 35);
+    storefronts.push({ x, z, label, room, inside: new THREE.Vector3(x + 35, 0.12, z + 39), outside: new THREE.Vector3(x, 0.12, z + 5) });
+  }
+  makeStore(11, 12, 'WARM CAFE', 0xdba882);
+  makeStore(21, 12, 'GIFT SHOP', 0x8eb2cc);
+
+  // 5. Simple Cute NPCs + Snowman
+  const npcs = [];
+  function makeNpc(x, z, coatCol, name, line) {
+    const g = new THREE.Group();
+    scene.add(g);
+    g.position.set(x, 0.12, z);
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.34, 6, 12), mat(coatCol));
+    torso.position.y = 0.55;
+    g.add(torso);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 12), skinMat);
+    head.position.y = 1.05;
+    g.add(head);
+    const hat = new THREE.Mesh(new THREE.ConeGeometry(0.23, 0.4, 12), mat(0x2a7a42));
+    hat.position.y = 1.35;
+    g.add(hat);
+    [-0.09, 0.09].forEach(ex => {
+      const e = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), eyeMat);
+      e.position.set(ex, 1.06, 0.23);
+      g.add(e);
+    });
+    const marker = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), mat(0xffd36b, 0.2, 0xffb703, 1.5));
+    marker.position.y = 1.75;
+    g.add(marker);
+    npcs.push({ g, marker, name, line });
+  }
+  makeNpc(4.8, -5, 0x3b7a57, '민지', '메리 크리스마스! 광장 가운데 커다란 트리에 가까이 가면 소원을 적을 수 있어!');
+  makeNpc(-5.2, -9, 0xc94a4a, '준호', '눈 내리는 밤에 산책하니까 정말 포근하다. 따뜻하게 입고 다녀!');
+
+  // Cute Snowman NPC near the tree
+  (function makeSnowman() {
+    const g = new THREE.Group();
+    scene.add(g);
+    g.position.set(3.6, 0.16, -11.5);
+    const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.45, 14, 12), whiteMat); b1.position.y = 0.4; g.add(b1);
+    const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 12), whiteMat); b2.position.y = 1.02; g.add(b2);
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.22, 8), mat(0xf77f00));
+    nose.rotation.x = Math.PI / 2; nose.position.set(0, 1.02, 0.36); g.add(nose);
+    const muffler = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.06, 8, 14), mat(0xd62828));
+    muffler.rotation.x = Math.PI / 2; muffler.position.y = 0.76; g.add(muffler);
+    const marker = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), mat(0xffd36b, 0.2, 0xffb703, 1.5));
+    marker.position.y = 1.62; g.add(marker);
+    npcs.push({ g, marker, name: '눈사람 루돌프', line: '안녕! 나는 추울수록 기분이 좋아지는 눈사람이야. 네 소원도 꼭 이루어질 거야!' });
+  })();
+
+  // 6. Snowfall Particle System
+  const snowCount = 1400;
+  const snowGeo = new THREE.BufferGeometry();
+  const snowPos = new Float32Array(snowCount * 3);
+  const snowVel = new Float32Array(snowCount);
+  for (let i = 0; i < snowCount; i++) {
+    snowPos[i * 3] = (Math.random() - 0.5) * 120;
+    snowPos[i * 3 + 1] = Math.random() * 40;
+    snowPos[i * 3 + 2] = (Math.random() - 0.5) * 120;
+    snowVel[i] = 1.8 + Math.random() * 2.2;
+  }
+  snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+  const snowPoints = new THREE.Points(
+    snowGeo,
+    new THREE.PointsMaterial({ color: 0xffffff, size: 0.24, transparent: true, opacity: 0.85 })
+  );
+  scene.add(snowPoints);
+
+  // 7. UI, Wardrobe & Tree Wish Interaction
+  let activeStore = null, nearby = null, inside = false;
+  let dialogOpen = false, wardrobeOpen = false, wishOpen = false;
+
+  const actionEl = document.getElementById('action');
+  const dialogEl = document.getElementById('dialog');
+  const wardrobeEl = document.getElementById('wardrobe');
+  const wishModalEl = document.getElementById('wishModal');
+  const wishInputEl = document.getElementById('wishInput');
+  const wishListEl = document.getElementById('wishList');
+
+  const wishes = ['모두 따뜻하고 행복한 크리스마스 보내세요! 🎅'];
+  function renderWishes() {
+    wishListEl.innerHTML = wishes.map(w => `<div class="wish-item">⭐ ${w}</div>`).join('');
+  }
+  renderWishes();
+
+  function closeAllModals() {
+    dialogEl.style.display = 'none';
+    wardrobeEl.style.display = 'none';
+    wishModalEl.style.display = 'none';
+    dialogOpen = wardrobeOpen = wishOpen = false;
+  }
+
+  function showDialog(name, words) {
+    closeAllModals();
+    document.getElementById('speaker').textContent = name;
+    document.getElementById('words').textContent = words;
+    dialogEl.style.display = 'block';
+    dialogOpen = true;
+  }
+
+  function openWardrobe() {
+    if (inside) return;
+    closeAllModals();
+    wardrobeEl.style.display = 'block';
+    wardrobeOpen = true;
+  }
+
+  function openWishModal() {
+    closeAllModals();
+    wishModalEl.style.display = 'block';
+    wishOpen = true;
+    setTimeout(() => wishInputEl.focus(), 50);
+  }
+
+  document.getElementById('closeDialog').onclick = closeAllModals;
+  document.getElementById('closeWardrobe').onclick = closeAllModals;
+  document.getElementById('closeWish').onclick = closeAllModals;
+  document.getElementById('btnCloth').onclick = openWardrobe;
+
+  document.getElementById('submitWish').onclick = () => {
+    const text = wishInputEl.value.trim();
+    if (!text) return;
+    wishes.unshift(text);
+    wishInputEl.value = '';
+    renderWishes();
+    addTreeOrnament(true); // Hang a new glowing ornament on the tree!
+  };
+  wishInputEl.addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('submitWish').click();
+  });
+
+  // Wardrobe choices
+  const coatChoices = [['산타 레드', 0xd64545], ['트리 그린', 0x2d7a47], ['스노우 화이트', 0xeaf0f6], ['코코아 브라운', 0x7d5338], ['미드나잇 블루', 0x3b5984]];
+  const hatChoices = [['산타 모자', true, 0x4a3226], ['기본 갈색머리', false, 0x4a3226], ['금발 머리', false, 0xd9b15f], ['검은 머리', false, 0x222026]];
+
+  function setupChoices(id, items, apply) {
+    const root = document.getElementById(id);
+    items.forEach((it, i) => {
+      const b = document.createElement('button');
+      b.textContent = it[0];
+      if (i === 0) b.classList.add('selected');
+      b.onclick = () => {
+        [...root.children].forEach(x => x.classList.remove('selected'));
+        b.classList.add('selected');
+        apply(it);
+      };
+      root.appendChild(b);
+    });
+  }
+  setupChoices('shirts', coatChoices, it => coatMat.color.setHex(it[1]));
+  setupChoices('hairs', hatChoices, it => {
+    santaHat.visible = it[1];
+    hairMat.color.setHex(it[2]);
+  });
+
+  function triggerInteraction() {
+    if (dialogOpen || wardrobeOpen || wishOpen) {
+      closeAllModals();
+      return;
+    }
+    if (inside && activeStore) {
+      activeStore.room.visible = false;
+      player.position.copy(activeStore.outside);
+      inside = false;
+      activeStore = null;
+      return;
+    }
+    if (!nearby) return;
+    if (nearby.type === 'tree') openWishModal();
+    else if (nearby.type === 'npc') showDialog(nearby.item.name, nearby.item.line);
+    else if (nearby.type === 'store') {
+      activeStore = nearby.item;
+      inside = true;
+      activeStore.room.visible = true;
+      player.position.copy(activeStore.inside);
+    }
+  }
+
+  actionEl.onclick = triggerInteraction;
+
+  document.addEventListener('keydown', e => {
+    if (wishOpen) {
+      if (e.code === 'Escape') closeAllModals();
+      return;
+    }
+    if (e.code === 'KeyC' && !e.repeat && !inside) { openWardrobe(); e.preventDefault(); }
+    if (e.code === 'Escape') closeAllModals();
+    if (e.code === 'KeyE' && !e.repeat) triggerInteraction();
+  });
+
+  // 8. Controls: PC Keyboard/Mouse + Mobile Virtual Joystick & Multi-Touch Camera
+  let yaw = 0, pitch = 0.24;
+  const keys = {};
+  let vy = 0, onGround = true, walk = 0;
+
+  document.addEventListener('keydown', e => {
+    if (wishOpen) return;
+    keys[e.code] = true;
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+  });
+  document.addEventListener('keyup', e => { keys[e.code] = false; });
+
+  // Mobile Virtual Joystick
+  let joyX = 0, joyY = 0, joyTouchId = null;
+  const joyZone = document.getElementById('joyZone');
+  const joyStick = document.getElementById('joyStick');
+
+  function updateJoystick(clientX, clientY) {
+    const rect = joyZone.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const maxR = 42;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) {
+      dx = (dx / dist) * maxR;
+      dy = (dy / dist) * maxR;
+    }
+    joyStick.style.transform = `translate(${dx}px, ${dy}px)`;
+    joyX = dx / maxR;
+    joyY = -dy / maxR; // up is positive forward
+  }
+
+  joyZone.addEventListener('touchstart', e => {
+    e.preventDefault();
+    const t = e.changedTouches[0];
+    joyTouchId = t.identifier;
+    updateJoystick(t.clientX, t.clientY);
+  }, { passive: false });
+
+  joyZone.addEventListener('touchmove', e => {
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+      if (t.identifier === joyTouchId) updateJoystick(t.clientX, t.clientY);
+    }
+  }, { passive: false });
+
+  function resetJoystick(e) {
+    for (const t of e.changedTouches) {
+      if (t.identifier === joyTouchId) {
+        joyTouchId = null;
+        joyX = 0; joyY = 0;
+        joyStick.style.transform = 'translate(0px, 0px)';
+      }
+    }
+  }
+  joyZone.addEventListener('touchend', resetJoystick);
+  joyZone.addEventListener('touchcancel', resetJoystick);
+
+  // Mobile Jump & Run Buttons
+  let mobileRun = false;
+  const btnJump = document.getElementById('btnJump');
+  const btnRun = document.getElementById('btnRun');
+
+  btnJump.addEventListener('touchstart', e => {
+    e.preventDefault();
+    if (onGround && !dialogOpen && !wardrobeOpen && !wishOpen) { vy = 7; onGround = false; }
+  }, { passive: false });
+
+  btnRun.addEventListener('touchstart', e => {
+    e.preventDefault();
+    mobileRun = !mobileRun;
+    btnRun.classList.toggle('active', mobileRun);
+  }, { passive: false });
+
+  // Camera Rotation (Mouse Drag + Touch Drag on Canvas)
+  let camPointerId = null, lastX = 0, lastY = 0;
+  renderer.domElement.addEventListener('pointerdown', e => {
+    if (camPointerId !== null) return;
+    camPointerId = e.pointerId;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    renderer.domElement.setPointerCapture(e.pointerId);
+  });
+  renderer.domElement.addEventListener('pointermove', e => {
+    if (e.pointerId !== camPointerId) return;
+    yaw -= (e.clientX - lastX) * 0.0065;
+    pitch = Math.max(-0.05, Math.min(0.68, pitch + (e.clientY - lastY) * 0.0045));
+    lastX = e.clientX;
+    lastY = e.clientY;
+  });
+  function releaseCam(e) {
+    if (e.pointerId === camPointerId) camPointerId = null;
+  }
+  renderer.domElement.addEventListener('pointerup', releaseCam);
+  renderer.domElement.addEventListener('pointercancel', releaseCam);
+
+  document.getElementById('go').onclick = () => {
+    document.getElementById('start').style.display = 'none';
+  };
+
+  function setCamera() {
+    const dist = 6.2;
+    const horiz = Math.cos(pitch) * dist;
+    const target = new THREE.Vector3(player.position.x, player.position.y + 1.05, player.position.z);
+    camera.position.set(
+      target.x + Math.sin(yaw) * horiz,
+      target.y + Math.sin(pitch) * dist + 0.9,
+      target.z + Math.cos(yaw) * horiz
+    );
+    camera.lookAt(target);
+  }
+
+  // 9. Main Animation Loop
+  const clock = new THREE.Clock();
+  const treeCenter = new THREE.Vector3(0, 0.12, -13);
+
+  function animate() {
+    requestAnimationFrame(animate);
+    const dt = Math.min(clock.getDelta(), 0.04);
+    const t = clock.getElapsedTime();
+
+    // Rotate Christmas tree star & twinkle lights
+    star.rotation.y = t * 1.4;
+    treeLight.intensity = 22 + Math.sin(t * 3.5) * 4;
+
+    // Animate falling snow
+    const posArr = snowGeo.attributes.position.array;
+    for (let i = 0; i < snowCount; i++) {
+      posArr[i * 3 + 1] -= snowVel[i] * dt;
+      posArr[i * 3] += Math.sin(t + i) * 0.35 * dt;
+      if (posArr[i * 3 + 1] < 0) {
+        posArr[i * 3 + 1] = 38;
+        posArr[i * 3] = player.position.x + (Math.random() - 0.5) * 90;
+        posArr[i * 3 + 2] = player.position.z + (Math.random() - 0.5) * 90;
+      }
+    }
+    snowGeo.attributes.position.needsUpdate = true;
+
+    // Float NPC markers
+    npcs.forEach((n, idx) => {
+      n.marker.rotation.y = t * 2 + idx;
+      n.marker.position.y = (n.name.includes('눈사람') ? 1.62 : 1.75) + Math.sin(t * 3 + idx) * 0.06;
+    });
+
+    // Combine PC keys + Mobile Joystick
+    const blocked = dialogOpen || wardrobeOpen || wishOpen;
+    let f = !blocked ? ((keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + joyY) : 0;
+    let s = !blocked ? ((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joyX) : 0;
+
+    const mag = Math.hypot(f, s);
+    const moving = mag > 0.08;
+    const isRunning = keys.ShiftLeft || keys.ShiftRight || mobileRun;
+    const speed = isRunning ? 8.8 : 4.8;
+
+    if (moving) {
+      if (mag > 1) { f /= mag; s /= mag; }
+      const dx = -Math.sin(yaw) * f + Math.cos(yaw) * s;
+      const dz = -Math.cos(yaw) * f - Math.sin(yaw) * s;
+      player.position.x += dx * speed * dt;
+      player.position.z += dz * speed * dt;
+
+      // Smooth character turning
+      const targetRot = Math.atan2(dx, dz);
+      let diff = targetRot - player.rotation.y;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      player.rotation.y += diff * Math.min(1, dt * 14);
+
+      walk += dt * (isRunning ? 13 : 8.5);
+    }
+
+    if (keys.Space && onGround && !blocked) {
+      vy = 7;
+      onGround = false;
+    }
+    vy -= 18 * dt;
+    player.position.y += vy * dt;
+    if (player.position.y <= 0.12) {
+      player.position.y = 0.12;
+      vy = 0;
+      onGround = true;
+    }
+
+    player.position.x = Math.max(-84, Math.min(84, player.position.x));
+    player.position.z = Math.max(-84, Math.min(84, player.position.z));
+
+    // Natural limb swing & subtle bounce
+    if (moving && onGround) {
+      legL.rotation.x = Math.sin(walk) * 0.6;
+      legR.rotation.x = -Math.sin(walk) * 0.6;
+      armL.rotation.x = -Math.sin(walk) * 0.45;
+      armR.rotation.x = Math.sin(walk) * 0.45;
+      body.position.y = Math.abs(Math.sin(walk * 2)) * 0.035;
+    } else {
+      legL.rotation.x *= 0.82;
+      legR.rotation.x *= 0.82;
+      armL.rotation.x *= 0.82;
+      armR.rotation.x *= 0.82;
+      body.position.y *= 0.82;
+    }
+
+    // Proximity checks (Tree, NPCs, Stores)
+    nearby = null;
+    if (!inside && !blocked) {
+      const distTree = player.position.distanceTo(treeCenter);
+      if (distTree < 5.2) {
+        nearby = { type: 'tree' };
+      } else {
+        let best = 3.2;
+        for (const npc of npcs) {
+          const d = player.position.distanceTo(npc.g.position);
+          if (d < best) { best = d; nearby = { type: 'npc', item: npc }; }
+        }
+        for (const st of storefronts) {
+          const d = player.position.distanceTo(new THREE.Vector3(st.x, player.position.y, st.z + 5));
+          if (d < best) { best = d; nearby = { type: 'store', item: st }; }
+        }
+      }
+    }
+
+    if (inside) {
+      actionEl.style.display = 'block';
+      actionEl.textContent = '🚪 밖으로 나가기 (E / 터치)';
+    } else if (nearby && !blocked) {
+      actionEl.style.display = 'block';
+      if (nearby.type === 'tree') actionEl.textContent = '🎄 트리에 소원 적기 (E / 터치)';
+      else if (nearby.type === 'npc') actionEl.textContent = `💬 ${nearby.item.name}와 대화하기 (E / 터치)`;
+      else if (nearby.type === 'store') actionEl.textContent = `🏠 ${nearby.item.label} 들어가기 (E / 터치)`;
+    } else {
+      actionEl.style.display = 'none';
+    }
+
+    setCamera();
+    renderer.render(scene, camera);
+  }
+
+  animate();
+
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+})();
+</script>
+</body>
+</html>
